@@ -4,15 +4,14 @@ name: Build Umdaa GLBoost
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install Java 21
@@ -21,26 +20,37 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Extract GLBoost source
+      - name: Extract source
         run: |
           unzip -o Umdaa_GLBoost_Mobile_2.0.0_Source.zip
-          test -f umdaa-glboost-v2/build.gradle
+          test -d umdaa-glboost-v2
 
-      - name: Update Fabric Loom
+      - name: Find and update Loom version
         run: |
-          sed -i 's/1.7.4/1.9.2/g' umdaa-glboost-v2/build.gradle
-          grep -n 'fabric-loom' umdaa-glboost-v2/build.gradle
+          grep -RIn '1.7.4' umdaa-glboost-v2 \
+            --exclude-dir=.gradle \
+            --exclude-dir=build || true
+
+          grep -RIl '1.7.4' umdaa-glboost-v2 \
+            --exclude-dir=.gradle \
+            --exclude-dir=build |
+            xargs -r sed -i 's/1.7.4/1.9.2/g'
+
+          echo "Checking remaining old versions:"
+          grep -RIn '1.7.4' umdaa-glboost-v2 \
+            --exclude-dir=.gradle \
+            --exclude-dir=build || true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.12.1'
 
-      - name: Build GLBoost
+      - name: Build
         working-directory: umdaa-glboost-v2
         run: gradle build --no-daemon --stacktrace
 
-      - name: Upload compiled JAR
+      - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: Umdaa-GLBoost-1.21.1
